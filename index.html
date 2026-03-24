@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>CricAuction Pro</title>
+
+  <style>
+    body {
+      font-family: 'Segoe UI';
+      background: linear-gradient(135deg,#020617,#0f172a);
+      color: white;
+      text-align: center;
+    }
+
+    h1 { color: gold; }
+
+    .screen { display:none; }
+    .active { display:block; }
+
+    .card {
+      background:#1e293b;
+      padding:20px;
+      border-radius:15px;
+      width:340px;
+      margin:15px auto;
+      box-shadow:0 0 15px rgba(255,215,0,0.2);
+    }
+
+    input,button {
+      padding:10px;
+      margin:5px;
+      border-radius:10px;
+      border:none;
+      width:85%;
+    }
+
+    button {
+      background:gold;
+      color:black;
+      font-weight:bold;
+      cursor:pointer;
+    }
+
+    .danger { background:red; color:white; }
+    .teamBtn { background:#3b82f6; color:white; width:auto; padding:8px; }
+  </style>
+</head>
+
+<body>
+
+<!-- PRIVACY -->
+<div id="screen1" class="screen active">
+  <h1>CricAuction Pro</h1>
+  <div class="card">
+    <h3>Privacy Policy</h3>
+    <p>This application is a cricket auction simulator designed for entertainment purposes only.</p>
+    <p>No personal data is stored, shared, or transmitted externally.</p>
+    <p>All actions happen locally within your browser session.</p>
+    <p>You agree not to misuse this platform.</p>
+
+    <input placeholder="Enter Your Phone Number">
+
+    <button onclick="goToSetup()">Agree & Continue</button>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div id="screen2" class="screen">
+  <div class="card">
+    <h3>Setup Auction</h3>
+
+    <input id="teams" type="number" placeholder="Number of Teams">
+    <input id="budget" type="number" placeholder="Budget per Team">
+
+    <button onclick="createTeams()">Enter Team Names</button>
+    <div id="teamNames"></div>
+
+    <hr>
+
+    <input id="playerNameInput" placeholder="Player Name">
+    <input id="playerPriceInput" type="number" placeholder="Base Price">
+    <button onclick="addPlayer()">Add Player</button>
+
+    <div id="playerList"></div>
+
+    <button onclick="checkRestrictions()">Start Auction</button>
+  </div>
+</div>
+
+<!-- PAYMENT SCREEN -->
+<div id="paymentScreen" class="screen">
+  <div class="card">
+    <h2>🔒 Premium Required</h2>
+    <p>Upgrade to continue:</p>
+    <p>• More than 3 uses</p>
+    <p>• More than 4 teams</p>
+    <p>• More than 50 players</p>
+
+    <button onclick="unlockApp()">Pay & Unlock</button>
+  </div>
+</div>
+
+<!-- AUCTION -->
+<div id="screen3" class="screen">
+  <h2 style="color:gold;">🏏 LIVE AUCTION</h2>
+
+  <div class="card">
+    <h3 id="playerName"></h3>
+    <p>Base Price: ₹<span id="basePrice"></span></p>
+    <p>Current Bid: ₹<span id="currentBid"></span></p>
+
+    <button onclick="increaseBid()">+ Increase Bid</button>
+
+    <div id="teamButtons"></div>
+
+    <button class="danger" onclick="passPlayer()">PASS</button>
+  </div>
+
+  <h3>💰 Budgets</h3>
+  <div id="budgets"></div>
+
+  <div id="result"></div>
+</div>
+
+<script>
+let teams=[], players=[];
+let current=0, bid=0, bidder=null;
+
+// usage tracking
+let uses = localStorage.getItem("uses") || 0;
+
+// NAV
+function goToSetup(){
+  screen1.classList.remove("active");
+  screen2.classList.add("active");
+}
+
+// CREATE TEAMS
+function createTeams(){
+  let num=teamsInput();
+  teamNames.innerHTML="";
+  for(let i=0;i<num;i++){
+    teamNames.innerHTML+=`<input class="teamInput" placeholder="Team ${i+1}"><br>`;
+  }
+}
+
+// GET TEAMS NUMBER
+function teamsInput(){
+  return document.getElementById("teams").value;
+}
+
+// ADD PLAYER
+function addPlayer(){
+  let name=playerNameInput.value;
+  let price=playerPriceInput.value;
+
+  if(!name||!price)return;
+
+  players.push({name,price:Number(price)});
+  playerList.innerHTML+=`<p>${name} - ₹${price}</p>`;
+
+  playerNameInput.value="";
+  playerPriceInput.value="";
+}
+
+// CHECK RESTRICTIONS
+function checkRestrictions(){
+  let t=teamsInput();
+  let p=players.length;
+
+  if(uses>=3 || t>4 || p>50){
+    screen2.classList.remove("active");
+    paymentScreen.classList.add("active");
+    return;
+  }
+
+  startAuction();
+}
+
+// FAKE PAYMENT
+function unlockApp(){
+  uses=0;
+  localStorage.setItem("uses",0);
+
+  paymentScreen.classList.remove("active");
+  startAuction();
+}
+
+// START
+function startAuction(){
+  uses++;
+  localStorage.setItem("uses",uses);
+
+  let budget=Number(document.getElementById("budget").value);
+  let inputs=document.querySelectorAll(".teamInput");
+
+  teams=[];
+  inputs.forEach(i=>{
+    teams.push({name:i.value,budget,players:[]});
+  });
+
+  shuffle(players);
+
+  screen2.classList.remove("active");
+  screen3.classList.add("active");
+
+  createTeamButtons();
+  updateBudgets();
+
+  current=0;
+  showPlayer();
+}
+
+// SHOW PLAYER
+function showPlayer(){
+  if(current>=players.length){ showResult(); return; }
+
+  bid=players[current].price;
+  bidder=null;
+
+  playerName.innerText=players[current].name;
+  basePrice.innerText=players[current].price;
+  currentBid.innerText=bid;
+}
+
+// INCREASE BID
+function increaseBid(){
+  bid+=10;
+  currentBid.innerText=bid;
+}
+
+// TEAM BUTTONS
+function createTeamButtons(){
+  teamButtons.innerHTML="";
+  teams.forEach((t,i)=>{
+    teamButtons.innerHTML+=`<button class="teamBtn" onclick="bidPlayer(${i})">${t.name}</button>`;
+  });
+}
+
+// BID
+function bidPlayer(i){
+  bidder=i;
+}
+
+// PASS
+function passPlayer(){
+  next();
+}
+
+// NEXT
+function next(){
+  if(bidder!==null){
+    if(teams[bidder].budget>=bid){
+      teams[bidder].players.push(players[current].name);
+      teams[bidder].budget-=bid;
+    }
+  }
+
+  updateBudgets();
+  current++;
+  showPlayer();
+}
+
+// UPDATE
+function updateBudgets(){
+  budgets.innerHTML="";
+  teams.forEach(t=>{
+    budgets.innerHTML+=`<p>${t.name}: ₹${t.budget}</p>`;
+  });
+}
+
+// RESULT
+function showResult(){
+  result.innerHTML="<h2>Final Teams</h2>";
+  teams.forEach(t=>{
+    result.innerHTML+=`
+      <div class="card">
+        <h3>${t.name}</h3>
+        <p>${t.players.join(", ")||"None"}</p>
+        <p>₹${t.budget}</p>
+      </div>`;
+  });
+}
+
+// SHUFFLE
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    let j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+}
+</script>
+
+</body>
+</html>
